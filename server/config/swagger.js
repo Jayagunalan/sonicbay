@@ -68,7 +68,7 @@ export function buildSwaggerSpec(port = Number(process.env.PORT) || 5000) {
       { name: 'Cart', description: 'Authenticated user shopping cart' },
       { name: 'Coupons', description: 'Promo code validation' },
       { name: 'Orders', description: 'Order placement, history, and cancellation' },
-      { name: 'Chat', description: 'Storefront AI chat assistant proxy' },
+      { name: 'Chat', description: 'Storefront AI chat assistant (LangChain.js + MongoDB Atlas Vector Search RAG)' },
       { name: 'Admin', description: 'Admin dashboard, products CRUD, orders, and user approvals' },
     ],
     components: {
@@ -888,14 +888,16 @@ export function buildSwaggerSpec(port = Number(process.env.PORT) || 5000) {
       '/api/chat': {
         post: {
           tags: ['Chat'],
-          summary: 'Send a message to the storefront n8n chat assistant',
+          summary: 'Send a message to the SonicBay RAG assistant (LangChain.js + MongoDB Atlas Vector Search + Google Gemini)',
+          description:
+            'Rate-limited proxy (20 requests per minute). Answers only from indexed public SonicBay catalog and store-help documents. Off-topic questions return a fixed refusal sentence.',
           requestBody: {
             required: true,
             content: jsonContent({
               type: 'object',
               required: ['message', 'sessionId'],
               properties: {
-                message: { type: 'string', minLength: 1, maxLength: 1000, example: 'Recommend ANC headphones under ₹25,000' },
+                message: { type: 'string', minLength: 1, maxLength: 1000, example: 'Recommend ANC headphones under ₹15,000' },
                 sessionId: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,80}$', example: 'sess_12345678' },
               },
             }),
@@ -907,8 +909,8 @@ export function buildSwaggerSpec(port = Number(process.env.PORT) || 5000) {
             },
             400: errResponse('Invalid message or sessionId'),
             429: errResponse('Rate limit exceeded'),
-            502: errResponse('Assistant upstream webhook unavailable'),
-            503: errResponse('Chat webhook not configured'),
+            500: errResponse('Assistant error'),
+            503: errResponse('Chat assistant not configured or vector index not ready'),
             504: errResponse('Assistant request timed out'),
           },
         },
@@ -1123,6 +1125,36 @@ export function buildSwaggerSpec(port = Number(process.env.PORT) || 5000) {
             }),
           },
           responses: { 200: okEnvelope({ type: 'object' }, 'Account denied') },
+        },
+      },
+      '/api/admin/rag/reindex': {
+        post: {
+          tags: ['Admin'],
+          summary: 'Rebuild the SonicBay RAG vector index from public catalog and store-help data',
+          description:
+            'Re-embeds all active products and store-help documents with Google Gemini embeddings and replaces the rag_chunks collection contents. Public catalog data only; never user, order, or secret data.',
+          security: bearerSecurity,
+          responses: {
+            200: okEnvelope(
+              {
+                type: 'object',
+                properties: {
+                  collection: { type: 'string', example: 'rag_chunks' },
+                  indexName: { type: 'string', example: 'sonicbay_vector_index' },
+                  dimensions: { type: 'integer', example: 768 },
+                  chunks: { type: 'integer' },
+                  documents: { type: 'integer' },
+                  indexStatus: { type: 'string', example: 'READY' },
+                  manualDefinition: { type: 'string', nullable: true },
+                  indexMessage: { type: 'string', nullable: true },
+                },
+              },
+              'RAG index refreshed',
+            ),
+            401: errResponse('Unauthorized'),
+            403: errResponse('Admin access required'),
+            503: errResponse('Gemini API key is not configured'),
+          },
         },
       },
       '/api/admin/users/{id}/role': {

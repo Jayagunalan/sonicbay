@@ -14,6 +14,7 @@ import {
   listOrders,
   listProducts,
   listUsers,
+  reindexRag,
   toggleProduct,
   updateOrderStatus,
   updateProduct,
@@ -24,6 +25,7 @@ const router = Router();
 router.use(protect, requireAdmin);
 
 router.get('/dashboard', dashboard);
+router.post('/rag/reindex', reindexRag);
 
 router.get('/products', listProducts);
 router.post(

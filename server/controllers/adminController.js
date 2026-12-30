@@ -10,6 +10,7 @@ import { ORDER_STATUSES } from '../models/Order.js';
 import { notifyOrderStatus } from '../utils/notifyOrderStatus.js';
 import { ApiError, notFound } from '../utils/ApiError.js';
 import { runInBackground } from '../utils/vercel.js';
+import { ingestRag } from '../rag/ingest.js';
 import {
   isEmailConfigured,
   sendAccountApprovedEmail,
@@ -992,6 +993,20 @@ export async function changeUserRole(req, res) {
   return ok(res, message, { message, user: account, summary });
 }
 
+export async function reindexRag(req, res) {
+  const summary = await ingestRag();
+  return ok(res, 'RAG index refreshed', {
+    collection: summary.collection,
+    indexName: summary.indexName,
+    dimensions: summary.dimensions,
+    chunks: summary.chunks,
+    documents: summary.documents,
+    indexStatus: summary.indexStatus,
+    manualDefinition: summary.manualDefinition || null,
+    indexMessage: summary.indexMessage || null,
+  });
+}
+
 export default {
   dashboard,
   listProducts,
@@ -1007,4 +1022,5 @@ export default {
   denyUser,
   deleteUser,
   changeUserRole,
+  reindexRag,
 };
