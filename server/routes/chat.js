@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import User from '../models/User.js';
 import { verifyToken } from '../utils/generateToken.js';
+import { recordMetric } from '../utils/vercel.js';
 
 const router = Router();
 
@@ -113,6 +114,8 @@ router.post('/', chatLimiter, async (req, res) => {
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
+  const startedAt = performance.now();
+  let outcome = 'error';
 
   try {
     const response = await fetch(webhookUrl, {
@@ -152,9 +155,11 @@ router.post('/', chatLimiter, async (req, res) => {
       return res.status(502).json({ message: UNAVAILABLE_MESSAGE });
     }
 
+    outcome = 'success';
     return res.status(200).json({ reply });
   } catch (error) {
     if (error?.name === 'AbortError' || controller.signal.aborted) {
+      outcome = 'timeout';
       console.error('[chat] n8n webhook request timed out');
       return res.status(504).json({ message: UNAVAILABLE_MESSAGE });
     }
@@ -162,6 +167,8 @@ router.post('/', chatLimiter, async (req, res) => {
     return res.status(502).json({ message: UNAVAILABLE_MESSAGE });
   } finally {
     clearTimeout(timeout);
+    recordMetric('chat.requests', 1, { outcome });
+    recordMetric('chat.duration_ms', performance.now() - startedAt, { outcome });
   }
 });
 

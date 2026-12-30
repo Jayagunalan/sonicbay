@@ -15,6 +15,7 @@ import { orderView } from '../utils/serialize.js';
 import { notifyOrderStatus } from '../utils/notifyOrderStatus.js';
 import { normalizeIndianPhone, normalizeStoredIndianPhone } from '../utils/phone.js';
 import { ApiError, conflict, forbidden, notFound } from '../utils/ApiError.js';
+import { recordMetric, runInBackground } from '../utils/vercel.js';
 
 const ok = (res, message, data, statusCode = 200) =>
   res.status(statusCode).json({ success: true, message, data });
@@ -79,6 +80,9 @@ function addressFromBody(body, user) {
 
 /** POST /api/orders — prices, stock and totals are all recomputed here. */
 export async function createOrder(req, res) {
+  const startedAt = performance.now();
+  let outcome = 'error';
+  try {
   const body = req.body || {};
   const rawItems = Array.isArray(body.items) ? body.items : [];
   if (!rawItems.length) throw new ApiError(422, 'Your cart is empty');
@@ -228,15 +232,22 @@ export async function createOrder(req, res) {
   await Cart.findOneAndUpdate({ user: req.user._id }, { items: [], appliedCoupon: '' });
 
   // Fire-and-forget: never block or fail checkout if n8n is unreachable.
-  User.findById(req.user._id)
-    .select('name email')
-    .lean()
-    .then((customer) =>
-      notifyOrderStatus({ event: 'order_placed', order, customer, previousStatus: null }),
-    )
-    .catch((error) => console.error('[n8n] notify failed:', error?.message || error));
+  runInBackground(
+    User.findById(req.user._id)
+      .select('name email')
+      .lean()
+      .then((customer) =>
+        notifyOrderStatus({ event: 'order_placed', order, customer, previousStatus: null }),
+      ),
+    'n8n',
+  );
 
+  outcome = 'success';
   return ok(res, 'Order placed', orderView(order), 201);
+  } finally {
+    recordMetric('orders.created', 1, { outcome });
+    recordMetric('orders.duration_ms', performance.now() - startedAt, { outcome });
+  }
 }
 
 /** GET /api/orders/my */
@@ -299,18 +310,20 @@ export async function cancelOrder(req, res) {
     ),
   );
 
-  User.findById(updated.user)
-    .select('name email')
-    .lean()
-    .then((customer) =>
-      notifyOrderStatus({
-        event: 'order_status_updated',
-        order: updated,
-        customer: customer || { name: updated.customerName, email: updated.email },
-        previousStatus,
-      }),
-    )
-    .catch((error) => console.error('[n8n] notify failed:', error?.message || error));
+  runInBackground(
+    User.findById(updated.user)
+      .select('name email')
+      .lean()
+      .then((customer) =>
+        notifyOrderStatus({
+          event: 'order_status_updated',
+          order: updated,
+          customer: customer || { name: updated.customerName, email: updated.email },
+          previousStatus,
+        }),
+      ),
+    'n8n',
+  );
 
   return ok(res, 'Order cancelled', orderView(updated));
 }

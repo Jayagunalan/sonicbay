@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { primaryClientUrl } from './vercel.js';
 
 let cachedTransporter = null;
 let cachedKey = '';
@@ -11,10 +12,7 @@ function emailConfig() {
   const user = String(process.env.SMTP_USER || '').trim();
   const pass = String(process.env.SMTP_PASS || '').replace(/\s+/g, '');
   const fromName = String(process.env.SMTP_FROM_NAME || 'SonicBay').trim() || 'SonicBay';
-  const clientUrl = String(process.env.CLIENT_URL || '')
-    .split(',')[0]
-    .trim()
-    .replace(/\/+$/, '');
+  const clientUrl = primaryClientUrl();
 
   if (!user || !pass || !clientUrl) {
     throw new Error(
@@ -158,7 +156,7 @@ If you did not make this change, reset your password again right away and contac
 export function isEmailConfigured() {
   const user = String(process.env.SMTP_USER || '').trim();
   const pass = String(process.env.SMTP_PASS || '').replace(/\s+/g, '');
-  const clientUrl = String(process.env.CLIENT_URL || '').trim();
+  const clientUrl = primaryClientUrl();
   return Boolean(user && pass && clientUrl);
 }
 

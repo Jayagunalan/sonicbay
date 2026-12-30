@@ -47,9 +47,17 @@ export function buildSwaggerSpec(port = Number(process.env.PORT) || 5000) {
     },
     servers: [
       {
-        url: `http://localhost:${port}`,
-        description: 'Local development server',
+        url: '/',
+        description: 'Current server',
       },
+      ...(!process.env.VERCEL
+        ? [
+            {
+              url: `http://localhost:${port}`,
+              description: 'Local development server',
+            },
+          ]
+        : []),
     ],
     tags: [
       { name: 'Health', description: 'Server and database health check' },

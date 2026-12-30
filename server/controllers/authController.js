@@ -11,6 +11,7 @@ import { addressView } from '../utils/serialize.js';
 import { normalizeIndianPhone } from '../utils/phone.js';
 import { passwordStrengthMessage } from '../utils/password.js';
 import { recordLoginActivity } from '../utils/recordLoginActivity.js';
+import { primaryClientUrl, runInBackground } from '../utils/vercel.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_RE = /^[a-f0-9]{64}$/i;
@@ -276,11 +277,8 @@ export async function forgotPassword(req, res) {
   user.resetLastSentAt = new Date();
   await user.save();
 
-  // Build the link strictly from the primary configured CLIENT_URL origin.
-  const baseUrl = String(process.env.CLIENT_URL || '')
-    .split(',')[0]
-    .trim()
-    .replace(/\/+$/, '');
+  // Build the link strictly from the primary configured CLIENT_URL origin (or Vercel URL fallback).
+  const baseUrl = primaryClientUrl();
   const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
 
   try {
@@ -335,9 +333,7 @@ export async function resetPassword(req, res) {
   user.resetLastSentAt = undefined;
   await user.save();
 
-  sendPasswordChangedEmail({ to: user.email, name: user.name }).catch((error) => {
-    console.error('[auth] failed to send password-changed email:', error.message);
-  });
+  runInBackground(sendPasswordChangedEmail({ to: user.email, name: user.name }), 'auth');
 
   return res.status(200).json({
     success: true,

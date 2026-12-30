@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { recordMetric } from '../utils/vercel.js';
 
 const DEFAULT_DB_NAME = 'sonicbay';
 
@@ -47,6 +48,7 @@ export async function connectDB() {
   if (connectionPromise) return connectionPromise;
 
   connectionPromise = (async () => {
+    const startedAt = performance.now();
     mongoose.set('strictQuery', true);
     const options = { serverSelectionTimeoutMS: 15000 };
     // The saved URI has no database path; target `sonicbay` explicitly so
@@ -55,12 +57,15 @@ export async function connectDB() {
 
     try {
       await mongoose.connect(uri, options);
+      recordMetric('db.connect', 1, { outcome: 'success' });
+      recordMetric('db.connect.duration_ms', performance.now() - startedAt, { outcome: 'success' });
       console.log(
         `[db] connected to host ${mongoose.connection.host} database ${mongoose.connection.name}`,
       );
       return mongoose.connection;
     } catch (error) {
-      connectionPromise = null;
+      recordMetric('db.connect', 1, { outcome: 'error' });
+      recordMetric('db.connect.duration_ms', performance.now() - startedAt, { outcome: 'error' });
       const hint =
         /bad auth|authentication/i.test(error.message || '')
           ? ' Check the MongoDB username/password and URL-encoding in server/.env.'
@@ -70,6 +75,8 @@ export async function connectDB() {
               ? ' Check your MongoDB Atlas IP Access List and network access.'
               : '';
       throw new Error(`MongoDB connection failed (host ${hostFromUri(uri)}): ${redact(error.message, uri)}.${hint}`);
+    } finally {
+      connectionPromise = null;
     }
   })();
 

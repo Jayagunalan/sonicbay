@@ -9,6 +9,7 @@ import { buildProductQuery, buildProductSort } from './productController.js';
 import { ORDER_STATUSES } from '../models/Order.js';
 import { notifyOrderStatus } from '../utils/notifyOrderStatus.js';
 import { ApiError, notFound } from '../utils/ApiError.js';
+import { runInBackground } from '../utils/vercel.js';
 import {
   isEmailConfigured,
   sendAccountApprovedEmail,
@@ -470,18 +471,20 @@ export async function updateOrderStatus(req, res) {
 
   // Notify only on a real change, and always use the order's owning customer
   // (req.user is the admin who made the change).
-  User.findById(updated.user)
-    .select('name email')
-    .lean()
-    .then((customer) =>
-      notifyOrderStatus({
-        event: 'order_status_updated',
-        order: updated,
-        customer: customer || { name: updated.customerName, email: updated.email },
-        previousStatus,
-      }),
-    )
-    .catch((error) => console.error('[n8n] notify failed:', error?.message || error));
+  runInBackground(
+    User.findById(updated.user)
+      .select('name email')
+      .lean()
+      .then((customer) =>
+        notifyOrderStatus({
+          event: 'order_status_updated',
+          order: updated,
+          customer: customer || { name: updated.customerName, email: updated.email },
+          previousStatus,
+        }),
+      ),
+    'n8n',
+  );
 
   return ok(res, `Order marked ${status}`, orderView(updated));
 }
@@ -613,7 +616,7 @@ async function safeAccountView(doc) {
 function queueAccountEmail(send) {
   try {
     if (!isEmailConfigured()) return;
-    send().catch((error) => console.error('[email] account notification failed:', error.message));
+    runInBackground(send(), 'email');
   } catch (error) {
     console.error('[email] account notification failed:', error.message);
   }
