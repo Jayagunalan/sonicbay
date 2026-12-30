@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Build output
+dist/
+client/dist/
+
+# Environment files (keep templates)
+.env
+.env.*
+!.env.example
+!*.example
+.env.local
+.env.*.local
+server/.env
+client/.env
+
+# Design export (contains large HTML/base64 dumps)
+stitch_ecommerce_website/
+
+# Logs and editor noise
+npm-debug.log*
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

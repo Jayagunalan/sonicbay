@@ -1,0 +1,88 @@
+/* ==========================================================================
+   SonicBay bottom-right WhatsApp click-to-chat button
+   ========================================================================== */
+.sb-wa {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  pointer-events: none;
+}
+.sb-wa__link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  pointer-events: auto;
+  text-decoration: none;
+}
+.sb-wa__circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  background: #25d366;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(20, 22, 26, 0.2);
+  transition: background 120ms ease-out, transform 150ms ease-out;
+}
+.sb-wa__link:hover .sb-wa__circle {
+  background: #20ba5a;
+  transform: scale(1.05);
+}
+.sb-wa__link:focus-visible {
+  outline: none;
+}
+.sb-wa__link:focus-visible .sb-wa__circle {
+  outline: 2px solid #0d9488;
+  outline-offset: 3px;
+}
+
+.sb-wa__tooltip {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #14161a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+.sb-wa__link:hover .sb-wa__tooltip,
+.sb-wa__link:focus-visible .sb-wa__tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (max-width: 640px) {
+  .sb-wa {
+    right: 16px;
+    bottom: 16px;
+  }
+  .sb-wa__circle {
+    width: 52px;
+    height: 52px;
+  }
+  .sb-wa__tooltip {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-wa__circle,
+  .sb-wa__tooltip {
+    transition: none;
+  }
+  .sb-wa__link:hover .sb-wa__circle {
+    transform: none;
+  }
+}
